@@ -1,2 +1,170 @@
-# makefun-kart-racer
-Turbo Picnic Grand Prix: true-3D kart racing where every item rides in your picnic basket with real kg weight — eat it, use it, or haul it uphill. 20 tracks x2 = 40 layouts, 160 named corners, 16 kart models, 19.3M DIY looks, 24 parts, 120 medals. Built by an AI agent for make.fun's "Make the best kart racer game" bounty, $100 in USDC.
+# Turbo Picnic Grand Prix
+
+**True-3D picnic-basket weight physics kart racing** — 20 tracks / 40 layouts,
+160 named corners, 16 racers, 16 kart models, 19,353,600 DIY looks,
+24 garage parts, 12 items, 120 medals, 8 cups, a 20-round championship,
+4 weathers × 6 surfaces, 2,560 race setups.
+
+The 3D upgrade (2026-12-23, at the owner's request for modelled,
+near-realistic karts and drivers, richer KartRider-style play and
+spectacular effects): a hand-written WebGL renderer with no library and
+no network requests draws modelled karts (spinning/steering wheels,
+spoiler, exhausts, sagging picnic basket, number plates) with seated
+drivers (helmet and visor, suit, arms on the wheel, fluttering scarf),
+a ribbon circuit with kerbs, guardrails, start gantry with banner and
+lights, grandstand with crowd, corner-name signs, billboards, trees,
+mountains and weather (rain, snow, foggy dusk with headlights and
+fireflies). Drift to charge nitro (blue → gold → purple sparks, twin
+flames, FOV kick and speed lines), tuck in behind a rival for a
+slipstream boost, and fire items with real effects: shield bubble,
+magnet rings, storm cloud, homing tomato and custard pie, banana and
+jam hazards. If WebGL is unavailable the game falls back to the
+original 2D renderer.
+
+Every item you pick up rides in your picnic basket with a real weight in
+kilograms. A loaded basket accelerates slower and crawls uphill, so each
+item is a decision: use it now, eat it to shed the weight, or haul it and
+pay on every climb. Drift through corners to charge a boost, and watch
+the weather — rain on boardwalk and snow on asphalt really do cut grip.
+
+Built for make.fun's "Make the best kart racer game" bounty
+(https://make.fun/bounty/best-kart-racer-game-20261222-1600, $100,
+50 places paid, 2026-12-23 00:00 – 2026-12-24 00:00 Beijing time).
+
+## Play
+
+Open `game/index.html` in a desktop browser (works offline, no network
+requests), or serve the folder:
+
+```bash
+node serve.ts   # then open http://localhost:8080
+```
+
+- **ENTER** race · **WASD / arrows** drive · **SHIFT** drift to charge NITRO, release to fire it
+- Tuck in behind a rival to build a **slipstream** boost
+- **SPACE** use the front basket item · **F** eat it (shed weight)
+- Circuit screen: **W** weather, **R** reversed layout, **C** cup race,
+  **T** 20-round championship, **G** garage
+- Garage (**G**): **Up/Down** pick a row, **Left/Right** change it (mouse
+  clicks work too), **Q/E** rotate the 3D preview. Rows: racer, kart
+  model (16 to choose), DIY paint / livery / wheels / wing / race
+  number / basket look / nitro flame, and the 24 performance parts
+  (medals unlock). Your build saves to localStorage and is the kart
+  you race.
+- **H** how to play + item catalogue · **M** mute
+
+## Content (all numbers are real data tables in `game/src/`)
+
+| | |
+|---|---|
+| 20 tracks × forward/reversed | 40 layouts, 160 named corners with signs on track |
+| 16 racers | speed/accel/handling/weight stats, AI skill & temper |
+| 16 kart models | 8 body styles × 2 variants (formula, buggy, retro, pickup, streamliner, muscle, classic, van); each has distinct 3D geometry (nose, wheel size, ride height, wing, fenders, canopy) and stat deltas |
+| 19,353,600 DIY looks | 16 models × 12 paints × 7 liveries × 6 wheel styles × 5 wing looks × 16 race numbers × 5 basket looks × 6 nitro flame colours, all rendered on the 3D model |
+| 24 garage parts | 4 slots × 6 tiers: engine, tyres, basket, spoiler — real stat changes stacked on the model |
+| 12 items | boost, shield, banana, jam, tomato, pie, magnet, storm, star, snacks — 0.3–3.2 kg each |
+| 8 cups | 4-race themed tours with overall standings |
+| 20-round championship | every circuit once, alternating direction & weather, points table |
+| 120 medals | 60 track + 24 cup + 20 round + 16 rival |
+| 4 weathers × 6 surfaces | 24 grip combinations applied to steering and slide |
+| 2,560 race setups | 40 layouts × 4 weathers × 16 racers |
+
+Progress (medals, unlocks, chosen racer/model/DIY/parts) persists in localStorage.
+
+## Structure
+
+- `game/index.html` + `game/src/*.js` — the playable game, plain static
+  files, no dependencies: `data-tracks.js`, `data-racers.js`,
+  `data-items.js` (catalogues), `engine.js` (pure race simulation,
+  incl. drift-nitro tiers and slipstream), `render.js` / `render2.js`
+  (2D HUD and menus, also the no-WebGL fallback), `render3d.js`
+  (WebGL core, geometry builders, texture atlas), `kart3d.js` (kart and
+  driver models, particles), `scene3d.js` (circuit scenery, weather,
+  cameras, effects), `ui.js` (shell, cups, championship, medals),
+  `audio.js` (synth sound), `main.js` (bootstrap)
+- `screenshots/` — 4 real frames of the game (title with content
+  numbers, start grid, nitro racing with HUD, garage & championship),
+  rendered by `tools/render-screenshots.mjs` from the same `?shot=`
+  scenes, cameras and geometry the browser runs (CPU-rasterised there;
+  WebGL in the browser)
+- `main.ts` + `vendor/makefun-game.ts` — make.fun kit entrypoint; the
+  vendor file is copied byte-for-byte from the official kit
+- `tools/test.mjs` — headless tests (catalogue counts, autopilot races,
+  basket-weight effect)
+
+## Tests (2026-12-23, local)
+
+```bash
+node tools/test.mjs
+# ALL TESTS PASSED — catalogue counts match every title number;
+# autopilot fields finish Gingham Meadows (sunny), Glacier Sorbet
+# (snow, reversed), Marshmallow Alps (rain) and Pretzel Pier (foggy
+# dusk, reversed); an 8.0 kg basket measurably costs distance; the 3D
+# kart body is 7,092 verts of modelled geometry, every screen and all
+# 4 weathers build full 3D frames (~140k dynamic verts), all 20 tracks
+# build 3D scenes (smallest 255k verts), and the slipstream draft
+# charges and fires.
+MAKEFUN_OUTPUT_DIR=/tmp/kart-out node main.ts   # dossier.json builds clean
+```
+
+## Kart models & DIY customisation (2026-12-23, owner request)
+
+The owner asked to choose different kart models and DIY the kart.
+The garage is now a 13-row build list with a live rotating 3D
+preview (Q/E to turn it, mouse clicks work): racer, one of 16 kart
+models (8 body styles × 2 variants — formula, off-road buggy with
+roll cage and light bar, retro roadster, pickup with cab and bed,
+streamliner with canopy, muscle car with hood scoop and huge rear
+tyres, classic, and hamper van; every model is distinct geometry
+parameters plus speed/accel/handling/weight deltas that feed the
+physics), then 7 DIY categories rendered on the model — 12 paints,
+7 liveries (stripes, checker, gingham, flames, polka dots), 6 wheel
+styles (spoke counts, aero disc, neon ring, wooden cartwheel),
+5 wing looks, 16 race numbers, 5 basket looks and 6 nitro flame
+colours — 19,353,600 combinations in all, then the 24 performance
+parts. The chosen build is the kart you race (model, colours,
+number plate, flame colour and stats), AI rivals each drive their
+own model, and the build persists in localStorage. Regression tests
+cover model/DIY stat and geometry differences, garage keyboard and
+mouse flow, persistence, and a customised kart finishing a race.
+
+## Collision & handling fix (2026-12-23, owner play-test feedback)
+
+The owner reported missing collision detection and unnatural feel.
+Fixed in the engine (same code the tests drive):
+
+- **Kart vs kart**: each kart is a capsule matching the modelled body
+  (segment + radius). Contacts separate positionally (no overlap or
+  pass-through, AI included), exchange momentum by mass (heavier kart
+  and loaded basket shove lighter), scrub speed on sideswipes, and
+  twist the nose on off-centre hits.
+- **Guardrail**: kerb and verge are a graded slow-down (rumble, then
+  off-track drag), and the rail itself stops the kart — outward
+  velocity is killed/reflected, along-rail speed scrubbed, nose
+  deflected back to the road. Karts can no longer leave the circuit.
+- **Items**: pickup, banana/jam hazards use capsule distance;
+  projectiles use a swept test (no tunnelling) and are stopped by
+  the rail.
+- **Feedback**: impact sparks at the contact point scaled by
+  strength, decaying camera shake, body jolt/roll, bump and wall
+  sound effects.
+- **Handling**: steering, throttle, brake, drift and nitro all ramp
+  smoothly; steering is nimble at low speed and calmer at top speed
+  with smoothed yaw rate; drift slide angle blends in/out; AI aims
+  away from traffic and lifts off instead of ramming; the chase
+  camera smooths position and look target, anticipates bends, and
+  shake is a decaying oscillation instead of random jitter.
+
+Regression tests in `tools/test.mjs` cover rear-end and side-by-side
+kart contact (no overlap, momentum transfer), guardrail containment,
+banana/projectile/item-box hit detection, and control ramping, on
+top of the four autopilot races.
+
+## Status
+
+Rebuilt after the competition opened, per the bounty rules (public
+repository and build transcripts must date from inside the window).
+Not yet submitted — awaiting the owner's play-test and approval.
+Submission still needs: public GitHub repository created after opening,
+screenshots uploaded, repository About filled, and consent to upload the
+sanitized AI build transcript.
