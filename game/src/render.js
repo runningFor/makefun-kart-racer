@@ -153,6 +153,33 @@
   }
 
   // ---------- title screen ----------
+  function titleText(ctx, str, x, y, size, stops) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.032);
+    ctx.transform(1, 0, -0.09, 1, 0, 0);
+    ctx.font = '900 ' + size + 'px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    // chromatic speed layers, then a fat ink outline, then gradient fill
+    ctx.fillStyle = 'rgba(227,63,78,0.85)';
+    ctx.fillText(str, 5, 5);
+    ctx.fillStyle = 'rgba(72,202,228,0.75)';
+    ctx.fillText(str, -5, -3);
+    ctx.strokeStyle = '#141824'; ctx.lineWidth = size * 0.16;
+    ctx.strokeText(str, 0, 0);
+    var grad = ctx.createLinearGradient(0, -size * 0.55, 0, size * 0.55);
+    stops.forEach(function (st) { grad.addColorStop(st[0], st[1]); });
+    ctx.fillStyle = grad;
+    ctx.fillText(str, 0, 0);
+    // gloss sweep
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-size * 4.4, -size * 0.55, size * 8.8, size * 0.34); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillText(str, 0, 0);
+    ctx.restore();
+    ctx.restore();
+  }
   function drawTitle(ctx, W, H, app) {
     if (!app.use3D) {
       gingham(ctx, W, H, '#f7ead2', '#f3dfc0');
@@ -161,50 +188,110 @@
       miniTrack(ctx, TP.trackById('pretzel-pier'), true, W * 0.14, H * 0.78, 0.34, '#c49a68', '#8a5a2b');
       ctx.restore();
     } else {
+      // cinematic vignette: dark top for the logo, dark floor for stats,
+      // the hero kart owns the bright middle of the frame
       var grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, 'rgba(16,28,48,0.42)');
-      grad.addColorStop(0.45, 'rgba(16,28,48,0.05)');
-      grad.addColorStop(1, 'rgba(16,28,48,0.38)');
+      grad.addColorStop(0, 'rgba(10,10,34,0.55)');
+      grad.addColorStop(0.30, 'rgba(10,10,34,0.02)');
+      grad.addColorStop(0.72, 'rgba(10,10,34,0.05)');
+      grad.addColorStop(1, 'rgba(10,10,34,0.62)');
       ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      var side = ctx.createLinearGradient(0, 0, W, 0);
+      side.addColorStop(0, 'rgba(10,10,34,0.38)');
+      side.addColorStop(0.22, 'rgba(10,10,34,0)');
+      side.addColorStop(0.78, 'rgba(10,10,34,0)');
+      side.addColorStop(1, 'rgba(10,10,34,0.38)');
+      ctx.fillStyle = side; ctx.fillRect(0, 0, W, H);
     }
-    ctx.fillStyle = '#e33f4e'; ctx.fillRect(0, 0, W, 10); ctx.fillRect(0, H - 10, W, 10);
+    // speed lines streaking in from both edges (deterministic, animated)
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (var li = 0; li < 26; li++) {
+      var seed = Math.sin(li * 127.1) * 43758.5453;
+      var frac = seed - Math.floor(seed);
+      var ly = 120 + frac * 430;
+      var speed = 260 + frac * 420;
+      var lx = ((li * 173 + app.time * speed) % (W + 360)) - 180;
+      var len = 46 + frac * 110;
+      ctx.strokeStyle = li % 4 === 0 ? 'rgba(255,214,10,0.5)' : 'rgba(255,255,255,0.34)';
+      ctx.lineWidth = li % 4 === 0 ? 3.4 : 2.2;
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + len, ly - len * 0.06); ctx.stroke();
+    }
+    // confetti drifting over the scene
+    var confCols = ['#ffd60a', '#e33f4e', '#48cae4', '#ff8fa3', '#95d5b2'];
+    for (var ci = 0; ci < 70; ci++) {
+      var cs = Math.sin(ci * 311.7) * 12543.21;
+      var cf = cs - Math.floor(cs);
+      var cx = (cf * W + app.time * (18 + cf * 30)) % W;
+      var cy = ((ci * 97 + app.time * (26 + cf * 44)) % (H - 120)) + 30;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(app.time * (1 + cf * 2) + ci);
+      ctx.fillStyle = confCols[ci % confCols.length];
+      ctx.globalAlpha = 0.55 + cf * 0.45;
+      ctx.fillRect(-4, -2, 8, 4.4);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#e33f4e'; ctx.fillRect(0, 0, W, 8); ctx.fillRect(0, H - 8, W, 8);
 
-    text(ctx, 'TURBO PICNIC', W / 2, 84, 88, '#ffdf6b', 'center', 900);
-    text(ctx, 'GRAND PRIX', W / 2, 158, 88, '#ffffff', 'center', 900);
-    text(ctx, 'True-3D kart racing with picnic-basket weight physics: eat it, use it, or haul it.',
-         W / 2, 206, 20, '#ffffff', 'center', 700);
+    titleText(ctx, 'TURBO PICNIC', W / 2, 66, 92,
+              [[0, '#fff3b0'], [0.45, '#ffd60a'], [0.78, '#ff9e2c'], [1, '#f3722c']]);
+    titleText(ctx, 'GRAND PRIX', W / 2, 146, 92,
+              [[0, '#ffffff'], [0.5, '#ffe5ec'], [0.82, '#ff8fa3'], [1, '#e33f4e']]);
 
-    var stats = [
-      ['20', 'tracks'], ['40', 'layouts'], ['160', 'named corners'], ['16', 'racers'],
-      ['16', 'kart models'], ['24', 'garage parts'], ['12', 'items'], ['120', 'medals'],
-      ['8', 'cups'], ['20', 'championship rounds'], ['4\u00D76', 'weather \u00D7 surfaces'],
-      ['19.3M', 'DIY looks'],
-    ];
-    var cols = 6, cw = 196, ch = 72, x0 = (W - cols * cw) / 2, y0 = 232;
-    stats.forEach(function (s2, i) {
-      var x = x0 + (i % cols) * cw, y = y0 + Math.floor(i / cols) * (ch + 12);
-      
-      panel(ctx, x + 6, y, cw - 12, ch, 'rgba(20,26,38,0.62)');
-      text(ctx, s2[0], x + cw / 2, y + 26, 34, '#ffd60a', 'center', 900);
-      text(ctx, s2[1], x + cw / 2, y + 54, 15, '#e8eef6', 'center', 700);
-    });
+    // hook ribbon, tilted like a race banner
+    ctx.save();
+    ctx.translate(W / 2, 206);
+    ctx.rotate(-0.022);
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+    rr(ctx, -392, -25, 784, 50, 12);
+    var ribbon = ctx.createLinearGradient(-392, 0, 392, 0);
+    ribbon.addColorStop(0, '#c1121f'); ribbon.addColorStop(0.5, '#e33f4e');
+    ribbon.addColorStop(1, '#9d0d1d');
+    ctx.fillStyle = ribbon; ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.4;
+    rr(ctx, -384, -18, 768, 36, 9); ctx.stroke();
+    text(ctx, 'EAT IT OR HAUL IT \u2014 every item weighs real kg!', 0, 1, 25, '#ffffff', 'center', 900);
+    ctx.restore();
 
     if (!app.use3D) {
       [0, 5, 10, 15].forEach(function (ri, i) {
         var racer = TP.RACERS[ri];
-        var fake = { x: W / 2 - 330 + i * 220, y: 548, heading: -0.12 + i * 0.08, racer: racer,
+        var fake = { x: W / 2 - 330 + i * 220, y: 452, heading: -0.12 + i * 0.08, racer: racer,
                      slot: ri, basket: ['cake', 'chili', 'star'].slice(0, i % 3 + 1), basketKg: i * 1.3,
                      shieldTimer: i === 2 ? 1 : 0, boostTimer: i === 1 ? 1 : 0, drifting: i === 3, driftCharge: 1.6, stormTimer: 0 };
-        drawKart(ctx, fake, 1.7);
-        text(ctx, racer.name, fake.x, 596, 16, '#33302a', 'center', 800);
-        text(ctx, racer.kart, fake.x, 618, 13, '#8a7f6d', 'center', 600);
+        drawKart(ctx, fake, 1.9);
+        text(ctx, racer.name, fake.x, 508, 16, '#33302a', 'center', 800);
+        text(ctx, racer.kart, fake.x, 530, 13, '#8a7f6d', 'center', 600);
       });
     }
+
+    // content numbers: one compact strip along the floor, hero stays clear
+    var stats = [
+      ['24', 'tracks'], ['48', 'layouts'], ['192', 'corners'], ['16', 'racers'],
+      ['16', 'models'], ['19.3M', 'DIY looks'], ['144', 'medals'], ['4', 'modes'],
+      ['8', 'cups'], ['20', 'rounds'], ['24', 'parts'], ['3,072', 'setups'],
+    ];
+    var cols = 12, cw = (W - 56) / cols, sy = H - 158;
+    panel(ctx, 20, sy - 8, W - 40, 66, 'rgba(13,17,30,0.66)');
+    stats.forEach(function (s2, i) {
+      var x = 28 + i * cw;
+      if (i > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x - 1, sy + 6, 2, 38);
+      }
+      text(ctx, s2[0], x + cw / 2, sy + 17, 25, '#ffd60a', 'center', 900);
+      text(ctx, s2[1], x + cw / 2, sy + 42, 12.5, '#e8eef6', 'center', 700);
+    });
+    text(ctx, 'Grand Prix \u00B7 Time Trial + Ghost \u00B7 Elimination \u00B7 Item Brawl' +
+              '   \u2014   8 cups, 20-round championship',
+         W / 2, H - 76, 17, '#ffd6e0', 'center', 800);
     var blink = Math.floor(app.time * 1.6) % 2 === 0;
-    panel(ctx, W / 2 - 430, H - 92, 860, 74, 'rgba(20,26,38,0.78)');
-    if (blink) text(ctx, 'Press ENTER to race   \u00B7   G garage   \u00B7   H how to play', W / 2, H - 66, 24, '#ffd60a', 'center', 900);
-    text(ctx, 'WASD / arrows drive \u00B7 SHIFT drift to charge NITRO \u00B7 SPACE use item \u00B7 F eat item',
-         W / 2, H - 36, 16, '#e8eef6', 'center', 600);
+    if (blink) text(ctx, 'Press ENTER to race   \u00B7   G garage   \u00B7   H how to play', W / 2, H - 46, 25, '#ffd60a', 'center', 900);
+    text(ctx, 'WASD drive \u00B7 SHIFT drift \u2192 NITRO \u00B7 SPACE use item \u00B7 F eat it, shed the kg',
+         W / 2, H - 20, 15, '#e8eef6', 'center', 600);
   }
 
   // ---------- track / cup select ----------
@@ -216,29 +303,41 @@
     text(ctx, 'Weather: ' + weather.name + '  (W to change)    Direction: ' + (app.reversed ? 'REVERSED' : 'FORWARD') + '  (R)', W - 48, 52, 19, '#5a5348', 'right', 700);
     text(ctx, weather.blurb, W - 48, 82, 15, app.use3D ? '#e8eef6' : '#8a7f6d', 'right', 600);
 
-    var cols = 5, cw = (W - 96) / cols, ch = 130;
+    var cols = 6, cw = (W - 96) / cols, ch = 104;
     TP.TRACKS.forEach(function (track, i) {
-      var x = 48 + (i % cols) * cw, y = 104 + Math.floor(i / cols) * (ch + 8);
+      var x = 48 + (i % cols) * cw, y = 100 + Math.floor(i / cols) * (ch + 7);
       var sel = i === app.trackIndex;
       panel(ctx, x + 4, y, cw - 8, ch, sel ? '#fff7e0' : 'rgba(255,255,255,0.94)');
       if (sel) { rr(ctx, x + 4, y, cw - 8, ch, 18); ctx.strokeStyle = '#e33f4e'; ctx.lineWidth = 4; ctx.stroke(); }
       ctx.save();
-      rr(ctx, x + 10, y + 7, cw - 20, 74, 12); ctx.clip();
-      ctx.fillStyle = track.ground; ctx.fillRect(x + 10, y + 7, cw - 20, 74);
-      miniTrackFit(ctx, track, app.reversed, x + cw / 2, y + 44, cw - 34, 66, track.road, track.edge);
+      rr(ctx, x + 10, y + 6, cw - 20, 56, 12); ctx.clip();
+      ctx.fillStyle = track.ground; ctx.fillRect(x + 10, y + 6, cw - 20, 56);
+      miniTrackFit(ctx, track, app.reversed, x + cw / 2, y + 34, cw - 34, 50, track.road, track.edge);
       ctx.restore();
-      text(ctx, track.name, x + cw / 2, y + 96, 16, '#33302a', 'center', 800);
+      text(ctx, track.name, x + cw / 2, y + 76, 14.5, '#33302a', 'center', 800);
       var surf = TP.surfaceById(track.surface);
       text(ctx, surf.name + ' \u00B7 ' + track.laps + ' laps \u00B7 grip ' + TP.gripFor(app.weather, track.surface, 0).toFixed(2),
-           x + cw / 2, y + 118, 13, '#8a7f6d', 'center', 600);
+           x + cw / 2, y + 94, 12, '#8a7f6d', 'center', 600);
     });
 
+    // mode select: 4 chips, V cycles (cups/championship stay Grand Prix)
+    var modeY = 100 + 4 * (ch + 7) + 8;
+    TP.MODES.forEach(function (mode, mi) {
+      var mw = (W - 96 - 18) / 4, mx = 48 + mi * (mw + 6);
+      var selMode = mi === (app.modeIndex || 0);
+      panel(ctx, mx, modeY, mw, 52, selMode ? '#fff7e0' : 'rgba(20,26,38,0.66)');
+      if (selMode) { rr(ctx, mx, modeY, mw, 52, 18); ctx.strokeStyle = mode.color; ctx.lineWidth = 4; ctx.stroke(); }
+      text(ctx, mode.icon + ' ' + mode.name, mx + mw / 2, modeY + 17, 17,
+           selMode ? '#33302a' : '#ffffff', 'center', 900);
+      text(ctx, mode.blurb, mx + mw / 2, modeY + 38, 11.5,
+           selMode ? '#8a7f6d' : '#b9c4d4', 'center', 600);
+    });
     var selTrack = TP.TRACKS[app.trackIndex];
     var cupNames = TP.CUPS.filter(function (c) { return c.tracks.indexOf(selTrack.id) >= 0; })
                           .map(function (c) { return c.name; }).join(' + ');
     text(ctx, selTrack.blurb + '   Corners: ' + selTrack.corners.slice(0, 4).join(', ') + '\u2026   In: ' + cupNames,
          W / 2, H - 34, 16, app.use3D ? '#e8eef6' : '#5a5348', 'center', 600);
-    text(ctx, 'Arrows choose \u00B7 ENTER race \u00B7 C cup race \u00B7 T championship \u00B7 G garage', W / 2, H - 62, 17, app.use3D ? '#ffd60a' : '#2d6a4f', 'center', 800);
+    text(ctx, 'Arrows choose \u00B7 V game mode \u00B7 ENTER race \u00B7 C cup \u00B7 T championship \u00B7 G garage', W / 2, H - 62, 17, app.use3D ? '#ffd60a' : '#2d6a4f', 'center', 800);
   }
 
   TP._renderParts = { rr: rr, text: text, panel: panel, gingham: gingham, statBar: statBar,

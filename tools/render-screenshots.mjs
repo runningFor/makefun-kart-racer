@@ -24,7 +24,7 @@ globalThis.document = { createElement: () => createCanvas(1024, 1024) };
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-for (const f of ['data-tracks', 'data-racers', 'data-items', 'engine', 'audio',
+for (const f of ['data-tracks', 'data-racers', 'data-items', 'engine', 'modes', 'audio',
                  'render', 'render2', 'render3d', 'kart3d', 'scene3d', 'ui', 'main']) {
   require(join(root, 'game', 'src', f + '.js'));
 }

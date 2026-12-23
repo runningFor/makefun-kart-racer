@@ -227,6 +227,13 @@
         });
       });
     }
+    // rounded nose tip + clearcoat highlight so the body reads curved,
+    // not as stacked boxes
+    B.push(); B.translate(noseX + noseLen * 0.46, 5.6 * model.noseH + dy, 0);
+    B.scale(0.62, 0.52 * model.noseH, 1.02);
+    B.sphere(6.4 * Wd, 13, 9, body, 4); B.pop();
+    B.push(); B.translate(noseX + 1.5, 8.55 * model.noseH + dy, 0); B.rotateZ(-0.24);
+    B.box(noseLen * 0.72, 0.55, 5.5 * Wd, colArr(paintHex, 1.28), 4); B.pop();
     var wingX = noseX + noseLen * 0.52;
     boxAt(B, wingX, 3.2 + dy * 0.5, 0, 4.5, 0.9, 23 * Wd, carbon, 8);
     [-1, 1].forEach(function (side) {
@@ -241,6 +248,20 @@
         if (side > 0) B.quadUV([-6.5, 4.6 + dy, zz], [1.5, 4.6 + dy, zz], [1.5, 9.4 + dy, zz], [-6.5, 9.4 + dy, zz], plateUV);
         else B.quadUV([1.5, 4.6 + dy, zz], [-6.5, 4.6 + dy, zz], [-6.5, 9.4 + dy, zz], [1.5, 9.4 + dy, zz], plateUV);
       }
+      // wheel-arch trim rings + sidepod chamfer + roundel decal on
+      // every model, so the flanks curve around the wheels
+      [[12.5 * L, model.wheelF], [-12.8 * L, model.wheelR]].forEach(function (fw) {
+        B.push(); B.translate(fw[0], fw[1], side * 11.55 * Wd); B.rotateX(Math.PI / 2);
+        B.torus(fw[1] + 1.15, 0.62, 16, 5, bodyDark, 4); B.pop();
+        B.push(); B.translate(fw[0], fw[1], side * 11.75 * Wd); B.rotateX(Math.PI / 2);
+        B.torus(fw[1] + 1.15, 0.30, 16, 4, accent, 4); B.pop();
+      });
+      B.push(); B.translate(1.5, 9.15 + dy, side * 10.15 * Wd); B.rotateX(side * 0.72);
+      B.box(16.5 * L, 0.55, 2.6, colArr(paintHex, 1.24), 4); B.pop();
+      B.push(); B.translate(-1.5, 6.6 + dy, side * 11.12 * Wd); B.scale(1, 1, 0.22);
+      B.sphere(2.6, 12, 8, colArr('#ffffff'), 4); B.pop();
+      B.push(); B.translate(-1.5, 6.6 + dy, side * 11.30 * Wd); B.scale(1, 1, 0.22);
+      B.sphere(1.55, 11, 7, accent, 4); B.pop();
       // fenders over the wheels (buggy / retro / pickup / muscle / van)
       if (model.fender) {
         [[12.5 * L, model.wheelF], [-12.8 * L, model.wheelR]].forEach(function (fw) {

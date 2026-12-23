@@ -7,12 +7,17 @@
 // vendored make.fun library in vendor/makefun-game.ts (copied unchanged
 // from the official kit).
 //
-// The game: true-3D picnic-basket weight physics kart racing — 20
-// tracks / 40 layouts, 160 named corners, 16 racers, 16 kart models
-// (8 body styles x 2 variants, distinct geometry and stats),
-// 19,353,600 DIY looks (paint, livery, wheels, wing, race number,
-// basket look, nitro flame), 24 garage parts, 12 weighted items,
-// 120 medals, 8 cups, a 20-round championship, 4 weathers x 6 surfaces. A hand-written WebGL renderer (no library, no
+// The game: eat it or haul it — true-3D kart racing where every item
+// weighs real kg in your picnic basket. 24 tracks / 48 layouts, 192
+// named corners, 16 racers, 16 kart models (8 body styles x 2
+// variants, distinct geometry and stats), 19,353,600 DIY looks
+// (paint, livery, wheels, wing, race number, basket look, nitro
+// flame), 24 garage parts, 12 weighted items, 144 medals
+// (72 track + 24 cup + 20 round + 16 rival + 12 mode), 4 game modes
+// (Grand Prix, Time Trial + recorded Ghost replay, Elimination —
+// last kart out every 20s, Item Brawl — 90s hit scoring), 8 cups, a
+// 20-round championship, 4 weathers x 6 surfaces, 3,072 race setups
+// (48 layouts x 4 weathers x 16 racers). A hand-written WebGL renderer (no library, no
 // network) draws modelled karts and drivers, the full circuit scenery
 // and KartRider-style drift-nitro, slipstream and item effects; a 2D
 // renderer remains as the no-WebGL fallback. Every item rides in your

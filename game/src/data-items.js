@@ -1,5 +1,5 @@
 // Turbo Picnic Grand Prix — 12 items, 4 weathers, 6 surfaces and the
-// 120-medal cabinet. Items ride in your picnic basket and every one has a
+// 144-medal cabinet. Items ride in your picnic basket and every one has a
 // real weight in kilograms: a loaded basket accelerates slower and crawls
 // uphill, so using (or eating) items is a genuine trade-off, not flavour.
 (function (root) {
@@ -65,13 +65,16 @@
     return ITEMS.filter(function (i) { return i.id === id; })[0] || ITEMS[0];
   }
 
-  // The 120-medal cabinet, built from the real catalogues:
-  //   60 track medals   (gold/silver/bronze finish on each of 20 tracks)
+  // The 144-medal cabinet, built from the real catalogues:
+  //   72 track medals   (gold/silver/bronze finish on each of 24 tracks)
   //   24 cup medals     (gold/silver/bronze in each of 8 cups)
-  //   20 round medals   (win each championship round)
+  //   20 round medals   (win each of the 20 championship rounds)
   //   16 rival medals   (beat each of the 16 racers head-to-head)
-  // 60 + 24 + 20 + 16 = 120.
-  function buildMedals(tracks, cups, racers) {
+  //   12 mode medals    (gold/silver/bronze in each of the 4 game modes:
+  //                      Grand Prix, Time Trial + Ghost, Elimination,
+  //                      Item Brawl — see modes.js)
+  // 72 + 24 + 20 + 16 + 12 = 144.
+  function buildMedals(tracks, cups, racers, modes) {
     var medals = [];
     tracks.forEach(function (t) {
       ['Gold', 'Silver', 'Bronze'].forEach(function (tier) {
@@ -85,13 +88,25 @@
           name: c.name + ' ' + tier, how: 'Take ' + tier.toLowerCase() + ' in the ' + c.name });
       });
     });
-    tracks.forEach(function (t, i) {
-      medals.push({ id: 'round-' + (i + 1), tier: 'Gold',
-        name: 'Round ' + (i + 1) + ' Winner', how: 'Win championship round ' + (i + 1) + ' (' + t.name + ')' });
+    (TP.CHAMPIONSHIP || tracks.slice(0, 20).map(function (t, i) {
+      return { round: i + 1, trackId: t.id };
+    })).forEach(function (round) {
+      var t = TP.trackById ? TP.trackById(round.trackId) : tracks[round.round - 1];
+      medals.push({ id: 'round-' + round.round, tier: 'Gold',
+        name: 'Round ' + round.round + ' Winner',
+        how: 'Win championship round ' + round.round + ' (' + t.name + ')' });
     });
     racers.forEach(function (r) {
       medals.push({ id: 'rival-' + r.id, tier: 'Silver',
         name: 'Beat ' + r.name, how: 'Finish ahead of ' + r.name + ' (' + r.kart + ')' });
+    });
+    (modes || TP.MODES || []).forEach(function (mode) {
+      ['Gold', 'Silver', 'Bronze'].forEach(function (tier) {
+        medals.push({ id: 'mode-' + mode.id + '-' + tier.toLowerCase(), tier: tier,
+          name: mode.name + ' ' + tier,
+          how: 'Finish ' + (tier === 'Gold' ? '1st' : tier === 'Silver' ? '2nd' : '3rd') +
+               ' in ' + mode.name + ' mode' });
+      });
     });
     return medals;
   }

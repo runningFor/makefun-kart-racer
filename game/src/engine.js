@@ -1,6 +1,6 @@
 // Turbo Picnic Grand Prix — race engine (pure logic, no DOM).
 // The same code drives the browser game and the headless autopilot tests:
-// createRace() builds a field of 8 karts on any of the 40 layouts in any
+// createRace() builds a field of 8 karts on any of the 48 layouts in any
 // of the 4 weathers, stepRace() advances physics, AI, items and the
 // picnic-basket weight model at a fixed timestep.
 (function (root) {
@@ -274,7 +274,7 @@
     race.events.push({ type: eatOnly ? 'eat' : 'use', kart: kart.slot, item: id });
   }
 
-  function hitKart(race, kart, cause) {
+  function hitKart(race, kart, cause, owner) {
     if (kart.shieldTimer > 0) {
       kart.shieldTimer = 0;
       race.events.push({ type: 'blocked', kart: kart.slot, cause: cause });
@@ -284,7 +284,7 @@
     kart.spinDir = ((kart.slot * 7 + Math.floor(race.time * 3)) % 2) ? 1 : -1;
     kart.vx *= 0.25; kart.vy *= 0.25;
     kart.jolt = 1; kart.joltDir = kart.spinDir;
-    race.events.push({ type: 'hit', kart: kart.slot, cause: cause, x: kart.x, y: kart.y });
+    race.events.push({ type: 'hit', kart: kart.slot, cause: cause, owner: owner, x: kart.x, y: kart.y });
   }
 
   function stepKart(race, kart, input, dt) {
@@ -322,7 +322,10 @@
     ['boostTimer', 'shieldTimer', 'spinTimer', 'stormTimer', 'magnetTimer'].forEach(function (k) {
       if (kart[k] > 0) kart[k] = Math.max(0, kart[k] - dt);
     });
-    if (race.state !== 'racing' || kart.finished) {
+    if (kart.eliminated) {
+      // elimination mode: out of the race, rolls to a stop, no items
+      input = { steer: 0, throttle: 0, brake: 0.6, drift: false };
+    } else if (race.state !== 'racing' || kart.finished) {
       input = { steer: kart.finished ? input.steer : 0, throttle: kart.finished ? 0.6 : 0, brake: 0, drift: false };
     }
     if (input.useItem) useItem(race, kart, false);
@@ -412,6 +415,7 @@
     // and flies down.
     var aheadP = geom.points[(idx + 6) % SAMPLES];
     var slope = (aheadP.elev - p.elev) / 30;
+    kart.slope = slope; // HUD: climb warning when the basket is heavy
     accel -= slope * 46 * (1 + kart.basketKg * 0.16 * kart.stats.weightFactor) * (fwdSpeed >= 0 ? 1 : 0.4);
     kart.vx += fx * accel * dt;
     kart.vy += fy * accel * dt;
@@ -618,6 +622,7 @@
     for (var pass = 0; pass < 2; pass++) {
       for (var i = 0; i < race.karts.length; i++) {
         for (var j = i + 1; j < race.karts.length; j++) {
+          if (race.karts[i].eliminated || race.karts[j].eliminated) continue;
           collideKarts(race, race.karts[i], race.karts[j]);
         }
       }
@@ -651,8 +656,8 @@
       for (var k = 0; k < race.karts.length; k++) {
         var kart = race.karts[k];
         if (kart.slot === hz.owner && hz.life > 24.2) continue;
-        if (pointCapsuleDist(hz.x, hz.y, kart) < hz.radius + 7 && kart.spinTimer <= 0) {
-          hitKart(race, kart, hz.kind);
+        if (pointCapsuleDist(hz.x, hz.y, kart) < hz.radius + 7 && kart.spinTimer <= 0 && !kart.eliminated) {
+          hitKart(race, kart, hz.kind, hz.owner);
           return false;
         }
       }
@@ -699,8 +704,8 @@
           Math.hypot(ends[1].x - q2.x, ends[1].y - q2.y),
           Math.hypot(prevX - q3.x, prevY - q3.y),
           Math.hypot(pr.x - q4.x, pr.y - q4.y));
-        if (swept < KART_RADIUS + 6) {
-          hitKart(race, kart, pr.kind);
+        if (swept < KART_RADIUS + 6 && !kart.eliminated) {
+          hitKart(race, kart, pr.kind, pr.owner);
           return false;
         }
       }
@@ -732,6 +737,9 @@
     });
     // places
     var sorted = race.karts.slice().sort(function (a, b) {
+      if (a.eliminated && b.eliminated) return (a.elimPlace || 99) - (b.elimPlace || 99);
+      if (a.eliminated) return 1;
+      if (b.eliminated) return -1;
       if (a.finished && b.finished) return a.finishTime - b.finishTime;
       if (a.finished) return -1;
       if (b.finished) return 1;

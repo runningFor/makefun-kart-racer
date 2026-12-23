@@ -1,6 +1,6 @@
 // Turbo Picnic Grand Prix — track catalogue.
-// 20 named circuits, each drivable forward or reversed (40 layouts),
-// each with 8 named corners (160 in total). A track's shape is a closed
+// 24 named circuits, each drivable forward or reversed (48 layouts),
+// each with 8 named corners (192 in total). A track's shape is a closed
 // spline described by harmonic radii; the engine samples it into a
 // centreline with elevation, so every layout is real, drivable geometry,
 // not a picture. `surface` is one of the six surfaces in data-items.js and
@@ -114,24 +114,45 @@
       shape: { rx: 500, ry: 340, rot: 0.4, h: [[0.18, 1.1], [0.10, 4.9], [0.06, 2.3]] }, width: 48, hills: 28,
       blurb: 'The championship decider: every trick the picnic can throw at you.',
       corners: ['Champions Bend', 'Hamper Hill', 'Trophy Turn', 'Blanket of Stars', 'Final Feast', 'Confetti Chicane', 'Victory Vine', 'Grand Finish'] },
+    { id: 'lavender-lawns', name: 'Lavender Lawns', surface: 'grass', laps: 3,
+      sky: '#e3d7ff', ground: '#7a6fc0', groundAlt: '#6d61b2', road: '#86b45e', edge: '#cdb4ff', accent: '#f3e8ff',
+      shape: { rx: 430, ry: 315, rot: -1.3, h: [[0.17, 2.0], [0.09, 5.2], [0.05, 0.8]] }, width: 44, hills: 19,
+      blurb: 'Purple lawns that grab your wheels. Calm to look at, rude to drive.',
+      corners: ['Lavender Bend', 'Beehive Turn', 'Sachet Chicane', 'Purple Haze', 'Herb Garden', 'Soap Suds Slide', 'Dusk Bloom', 'Calm Before'] },
+    { id: 'apricot-dunes', name: 'Apricot Dunes', surface: 'sand', laps: 3,
+      sky: '#ffd8b1', ground: '#f0b26b', groundAlt: '#e5a45c', road: '#f7c98a', edge: '#d96f32', accent: '#fff1d6',
+      shape: { rx: 465, ry: 295, rot: 1.0, h: [[0.19, 4.6], [0.08, 1.5], [0.06, 3.0]] }, width: 47, hills: 31,
+      blurb: 'Sun-baked apricot dunes. Heavy baskets dig in on every climb.',
+      corners: ['Apricot Bend', 'Stone Turn', 'Dune Crest', 'Jam Jar Drop', 'Oasis Kink', 'Sunbaked Sweep', 'Pit Lane Mirage', 'Golden Hour Run'] },
+    { id: 'truffle-hollow', name: 'Truffle Hollow', surface: 'mud', laps: 3,
+      sky: '#c9b8a3', ground: '#4c5b3a', groundAlt: '#425233', road: '#5d4633', edge: '#d8c3a5', accent: '#f2e3c6',
+      shape: { rx: 405, ry: 345, rot: -0.5, h: [[0.21, 0.9], [0.11, 3.6], [0.05, 5.4]] }, width: 43, hills: 23,
+      blurb: 'Dark hollow, rich mud, hidden grip. Momentum or nothing.',
+      corners: ['Truffle Bend', 'Root Turn', 'Hollow Drop', 'Mushroom Chicane', 'Earthy Sweep', 'Pig Snout Kink', 'Forest Floor', 'Rich Finish'] },
+    { id: 'yogurt-glacier', name: 'Yogurt Glacier', surface: 'ice', laps: 3,
+      sky: '#ffe3f1', ground: '#fdf0f6', groundAlt: '#f6e2ef', road: '#f3cfe3', edge: '#ff8fab', accent: '#ffffff',
+      shape: { rx: 445, ry: 320, rot: 0.25, h: [[0.13, 5.0], [0.12, 2.3], [0.04, 1.2]] }, width: 46, hills: 27,
+      blurb: 'Swirled yogurt ice with berry streaks. Slide, catch, repeat.',
+      corners: ['Swirl Bend', 'Berry Streak', 'Culture Curve', 'Spoon Slide', 'Tangy Turn', 'Granola Bank', 'Probiotic Pass', 'Smooth Finish'] },
   ];
 
   // 8 cups, each a 4-race tour of themed circuits (forward, then the same
   // cup can be run reversed for 8 more tours).
   var CUPS = [
-    { id: 'blanket-cup', name: 'Blanket Cup', icon: '\u25A6', color: '#e33f4e', tracks: ['gingham-meadows', 'cherry-orchard', 'honeycomb-hills', 'sunflower-speedway'] },
+    { id: 'blanket-cup', name: 'Blanket Cup', icon: '\u25A6', color: '#e33f4e', tracks: ['gingham-meadows', 'cherry-orchard', 'lavender-lawns', 'sunflower-speedway'] },
     { id: 'citrus-cup', name: 'Citrus Cup', icon: '\u25CF', color: '#f7d154', tracks: ['lemonade-lake', 'cucumber-creek', 'pretzel-pier', 'croissant-coast'] },
     { id: 'berry-cup', name: 'Berry Cup', icon: '\u2766', color: '#c9184a', tracks: ['strawberry-patch', 'blueberry-bog', 'tomato-vineyard', 'peach-cobbler-canyon'] },
     { id: 'bakery-cup', name: 'Bakery Cup', icon: '\u273F', color: '#e8b04b', tracks: ['baguette-boulevard', 'cheese-wheel', 'croissant-coast', 'gingham-meadows'] },
-    { id: 'frost-cup', name: 'Frost Cup', icon: '\u2744', color: '#48cae4', tracks: ['glacier-sorbet', 'mint-chip-glacier', 'marshmallow-alps', 'lemonade-lake'] },
-    { id: 'forest-cup', name: 'Forest Cup', icon: '\u2663', color: '#2d6a4f', tracks: ['pinecone-forest', 'cucumber-creek', 'cherry-orchard', 'blueberry-bog'] },
-    { id: 'desert-cup', name: 'Desert Cup', icon: '\u2600', color: '#ee6c4d', tracks: ['watermelon-sands', 'peach-cobbler-canyon', 'croissant-coast', 'sunflower-speedway'] },
+    { id: 'frost-cup', name: 'Frost Cup', icon: '\u2744', color: '#48cae4', tracks: ['glacier-sorbet', 'mint-chip-glacier', 'yogurt-glacier', 'marshmallow-alps'] },
+    { id: 'forest-cup', name: 'Forest Cup', icon: '\u2663', color: '#2d6a4f', tracks: ['pinecone-forest', 'truffle-hollow', 'cherry-orchard', 'blueberry-bog'] },
+    { id: 'desert-cup', name: 'Desert Cup', icon: '\u2600', color: '#ee6c4d', tracks: ['watermelon-sands', 'apricot-dunes', 'peach-cobbler-canyon', 'croissant-coast'] },
     { id: 'grand-cup', name: 'Grand Picnic Cup', icon: '\u2605', color: '#7b2cbf', tracks: ['honeycomb-hills', 'marshmallow-alps', 'pretzel-pier', 'grand-picnic-finale'] },
   ];
 
-  // The 20-round season championship visits every circuit once, alternating
-  // direction and rotating weather, so no two rounds drive the same.
-  var CHAMPIONSHIP = TRACKS.map(function (t, i) {
+  // The 20-round season championship runs 20 of the 24 circuits (the
+  // original twenty, finale last), alternating direction and rotating
+  // weather, so no two rounds drive the same.
+  var CHAMPIONSHIP = TRACKS.slice(0, 20).map(function (t, i) {
     return { round: i + 1, trackId: t.id, reversed: i % 2 === 1,
              weather: ['sunny', 'rain', 'sunny', 'snow', 'dusk'][i % 5] };
   });

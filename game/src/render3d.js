@@ -356,7 +356,8 @@
       ['EAT IT OR HAUL IT', '#c9184a', '#fff3b0'],
       ['DRIFT = NITRO', '#023e8a', '#caf0f8'],
       ['MIND THE BASKET', '#2d6a4f', '#d8f3dc'],
-      ['160 NAMED CORNERS', '#7b2cbf', '#f3e8ff'],
+      ['192 NAMED CORNERS', '#7b2cbf', '#f3e8ff'],
+      ['RACE YOUR GHOST', '#0e7490', '#cffafe'],
     ];
     regions.boards = slogans.map(function (s, i) {
       var x = (i % 2) * 512, y = 640 + Math.floor(i / 2) * 128, w = 512, h = 128;

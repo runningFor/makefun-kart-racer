@@ -1,5 +1,7 @@
 // Turbo Picnic Grand Prix — game shell: screens, keyboard input, season
-// championship and cup flow, medal awards and localStorage progress.
+// championship and cup flow, the 4 game modes (modes.js: Grand Prix,
+// Time Trial + Ghost, Elimination, Item Brawl), medal awards and
+// localStorage progress (including recorded ghost laps).
 (function (root) {
   'use strict';
   var TP = root.TP = root.TP || {};
@@ -28,12 +30,14 @@
 
   function loadProgress() {
     var fallback = { medals: [], races: 0, wins: 0, racerIndex: 0, modelIndex: 12,
-                     diy: Object.assign({}, TP.DEFAULT_DIY), parts: DEFAULT_PARTS };
+                     diy: Object.assign({}, TP.DEFAULT_DIY), parts: DEFAULT_PARTS,
+                     ghosts: {} };
     try {
       var raw = root.localStorage && root.localStorage.getItem('turbo-picnic-progress');
       if (!raw) return fallback;
       var parsed = JSON.parse(raw);
       parsed.parts = Object.assign({}, DEFAULT_PARTS, parsed.parts || {});
+      if (!parsed.ghosts || typeof parsed.ghosts !== 'object') parsed.ghosts = {};
       parsed.diy = TP.normalizeDiy(parsed.diy);
       if (!(parsed.modelIndex >= 0 && parsed.modelIndex < TP.MODELS.length)) parsed.modelIndex = 12;
       return Object.assign(fallback, parsed);
@@ -52,6 +56,7 @@
       modelIndex: progress.modelIndex == null ? 12 : progress.modelIndex,
       diy: TP.normalizeDiy(progress.diy), previewAngle: 0,
       slotIndex: 1, weather: 'sunny', reversed: false, parts: progress.parts,
+      modeIndex: 0,
       progress: progress, race: null, championship: null, cup: null,
       lastResult: null, keys: {}, seed: 20261223, fxQueue: [],
     };
@@ -84,12 +89,21 @@
     return { engine: pick('engine'), tyres: pick('tyres'), basket: pick('basket'), spoiler: pick('spoiler') };
   }
 
-  function startRace(app, trackId, weather, reversed) {
+  function startRace(app, trackId, weather, reversed, modeId) {
     app.seed += 977;
+    // cups and the championship always run Grand Prix; single races use
+    // the mode chosen on the circuit screen (V to change)
+    var mode = modeId || (app.cup || app.championship ? 'grand-prix'
+                          : TP.MODES[app.modeIndex || 0].id);
+    var field = pickField(app);
+    if (mode === 'time-trial') field = field.filter(function (e) { return e.isPlayer; });
     app.race = TP.createRace({
       trackId: trackId, weather: weather, reversed: reversed,
-      seed: app.seed, field: pickField(app),
+      seed: app.seed, field: field,
     });
+    var ghost = (app.progress.ghosts || {})[trackId + (reversed ? ':rev' : ':fwd')];
+    TP.attachMode(app.race, mode, ghost
+      ? { ghostSamples: ghost.samples, ghostBest: ghost.time } : {});
     app.screen = 'race';
     app.countdownBeeped = 4;
   }
@@ -116,7 +130,7 @@
     var owned = {};
     app.progress.medals.forEach(function (id) { owned[id] = true; });
     var fresh = [];
-    var all = TP.buildMedals(TP.TRACKS, TP.CUPS, TP.RACERS);
+    var all = TP.buildMedals(TP.TRACKS, TP.CUPS, TP.RACERS, TP.MODES);
     var byId = {};
     all.forEach(function (m) { byId[m.id] = m; });
     function grant(id) {
@@ -124,6 +138,9 @@
     }
     if (playerPlace <= 3) {
       grant('track-' + race.track.id + '-' + ['gold', 'silver', 'bronze'][playerPlace - 1]);
+      if (race.mode) {
+        grant('mode-' + race.mode + '-' + ['gold', 'silver', 'bronze'][playerPlace - 1]);
+      }
     }
     race.karts.forEach(function (kart) {
       if (!kart.isPlayer && playerPlace < kart.place) grant('rival-' + kart.racer.id);
@@ -139,11 +156,19 @@
     if (player.place === 1) app.progress.wins++;
     var fresh = awardMedals(app, race, player.place);
     var rows = race.standings.map(function (kart, i) {
-      return { racerId: kart.racer.id, time: kart.finishTime, points: TP.POINTS[i] || 0, isPlayer: kart.isPlayer };
+      var row = { racerId: kart.racer.id, time: kart.finishTime,
+                  points: TP.POINTS[i] || 0, isPlayer: kart.isPlayer,
+                  eliminated: !!kart.eliminated };
+      if (race.modeState && race.modeState.scores) {
+        row.score = race.modeState.scores[kart.slot].score;
+        row.hits = race.modeState.scores[kart.slot].hits;
+      }
+      return row;
     });
     var title = race.track.name + ' — P' + player.place;
     var subtitle = TP.weatherById(race.weather).name + (race.reversed ? ' \u00B7 reversed layout' : '') +
                    ' \u00B7 basket finished at ' + player.basketKg.toFixed(1) + ' kg';
+    if (race.modeState && race.modeState.summary) subtitle = race.modeState.summary;
     var nextLabel = 'ENTER back to circuits';
     if (app.championship) {
       rows.forEach(function (row) {
@@ -205,6 +230,17 @@
     if (app.screen !== 'race' || !app.race) return;
     var input = app.autopilot ? null : playerInput(app);
     var events = TP.stepRace(app.race, input, dt);
+    var modeEvents = TP.stepMode ? TP.stepMode(app.race, events, dt) : [];
+    if (modeEvents.length) events = events.concat(modeEvents);
+    // persist an improved ghost lap for the next visit
+    var mst = app.race.modeState;
+    if (mst && mst.newGhost) {
+      if (!app.progress.ghosts) app.progress.ghosts = {};
+      app.progress.ghosts[app.race.track.id + (app.race.reversed ? ':rev' : ':fwd')] =
+        { samples: mst.newGhost.samples, time: mst.newGhost.time };
+      mst.newGhost = null;
+      saveProgress(app);
+    }
     // hand race events to the 3D effects layer (positions read there)
     if (events.length) {
       app.fxQueue = (app.fxQueue || []).concat(events).slice(-64);
@@ -229,6 +265,8 @@
         else if (e.type === 'hit') TP.audio.hit();
         else if (e.type === 'driftBoost' || e.type === 'slipstream') TP.audio.boost();
         else if (e.type === 'lap' && e.lap > 1) TP.audio.lap();
+        else if (e.type === 'eliminated') TP.audio.hit();
+        else if (e.type === 'ghostSaved') TP.audio.fanfare();
       });
     }
     if (player.finished && app.keys.Enter) finishRace(app);
@@ -307,10 +345,11 @@
     } else if (app.screen === 'help') {
       if (code === 'Escape' || code === 'Enter') app.screen = 'title';
     } else if (app.screen === 'select') {
-      if (code === 'ArrowRight') app.trackIndex = (app.trackIndex + 1) % 20;
-      else if (code === 'ArrowLeft') app.trackIndex = (app.trackIndex + 19) % 20;
-      else if (code === 'ArrowDown') app.trackIndex = (app.trackIndex + 5) % 20;
-      else if (code === 'ArrowUp') app.trackIndex = (app.trackIndex + 15) % 20;
+      if (code === 'ArrowRight') app.trackIndex = (app.trackIndex + 1) % TP.TRACKS.length;
+      else if (code === 'ArrowLeft') app.trackIndex = (app.trackIndex + TP.TRACKS.length - 1) % TP.TRACKS.length;
+      else if (code === 'ArrowDown') app.trackIndex = (app.trackIndex + 6) % TP.TRACKS.length;
+      else if (code === 'ArrowUp') app.trackIndex = (app.trackIndex + TP.TRACKS.length - 6) % TP.TRACKS.length;
+      else if (code === 'KeyV') app.modeIndex = ((app.modeIndex || 0) + 1) % TP.MODES.length;
       else if (code === 'KeyW') {
         var ids = TP.WEATHERS.map(function (w) { return w.id; });
         app.weather = ids[(ids.indexOf(app.weather) + 1) % ids.length];

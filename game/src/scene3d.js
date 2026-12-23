@@ -232,14 +232,19 @@
       var outside = turn > 0 ? -1 : 1;
       var signBase = P(p, outside * (hw + 30), 0);
       B.push();
+      // right-handed basis (z = road normal): scaling z by `outside`
+      // would flip the determinant and mirror the sign text on one side
       B.setBasis([signBase[0], BASE_ELEV + p.elev - 1, signBase[2]], [p.tx, 0, p.ty], [0, 1, 0],
-                 [p.nx * outside, 0, p.ny * outside]);
+                 [p.nx, 0, p.ny]);
       [-17, 17].forEach(function (px) {
         B.push(); B.translate(px, 6, 0); B.box(1.5, 13, 1.5, colArr('#5a4632'), 0); B.pop();
       });
-      B.push(); B.translate(0, 15.5, -0.6); B.box(46, 12, 1.1, colArr('#1d3a24'), 0); B.pop();
+      B.push(); B.translate(0, 15.5, -0.6 * outside); B.box(46, 12, 1.1, colArr('#1d3a24'), 0); B.pop();
       if (atlas) {
-        B.quadUV([-22.5, 9.8, -1.25], [22.5, 9.8, -1.25], [22.5, 21.2, -1.25], [-22.5, 21.2, -1.25],
+        // quad on the road-facing side, u0 at the driver's left:
+        // outside=+1 road is -z (left = +x), outside=-1 road is +z
+        var fz = -1.25 * outside, lx = 22.5 * outside;
+        B.quadUV([lx, 9.8, fz], [-lx, 9.8, fz], [-lx, 21.2, fz], [lx, 21.2, fz],
                  atlas.regions.corners[ci]);
       }
       B.pop();
@@ -263,13 +268,15 @@
         var side = bi % 2 === 0 ? 1 : -1;
         var base = P(p, side * (hw + 52), 0);
         B.push();
+        // right-handed basis, same mirror fix as the corner signs
         B.setBasis([base[0], BASE_ELEV + p.elev - 1, base[2]], [p.tx, 0, p.ty], [0, 1, 0],
-                   [p.nx * side, 0, p.ny * side]);
+                   [p.nx, 0, p.ny]);
         [-24, 24].forEach(function (px) {
-          B.push(); B.translate(px, 10, 2); B.box(2, 22, 2, colArr('#3c4350'), 8); B.pop();
+          B.push(); B.translate(px, 10, 2 * side); B.box(2, 22, 2, colArr('#3c4350'), 8); B.pop();
         });
-        B.push(); B.translate(0, 27, 0.8); B.box(68, 19, 1.4, colArr('#26242c'), 0); B.pop();
-        B.quadUV([-33, 18, -0.1], [33, 18, -0.1], [33, 36, -0.1], [-33, 36, -0.1],
+        B.push(); B.translate(0, 27, 0.8 * side); B.box(68, 19, 1.4, colArr('#26242c'), 0); B.pop();
+        var bz = -0.1 * side, blx = 33 * side;
+        B.quadUV([blx, 18, bz], [-blx, 18, bz], [-blx, 36, bz], [blx, 36, bz],
                  atlas.regions.boards[bi % atlas.regions.boards.length]);
         B.pop();
       });
@@ -845,16 +852,25 @@
                         y: 300 + crng() * 190, s: 60 + crng() * 95, v: 0.004 + crng() * 0.006 });
       }
     }
-    var cloudCol = race.weather === 'rain' ? [0.42, 0.47, 0.55, 0.92]
-                 : race.weather === 'dusk' ? [0.98, 0.62, 0.58, 0.90] : [1, 1, 1, 0.92];
+    var cloudTop = race.weather === 'rain' ? [0.62, 0.67, 0.75, 0.94]
+                 : race.weather === 'dusk' ? [1.0, 0.74, 0.68, 0.92] : [1, 1, 1, 0.94];
+    var cloudBase = race.weather === 'rain' ? [0.47, 0.52, 0.61, 0.94]
+                  : race.weather === 'dusk' ? [0.90, 0.58, 0.60, 0.92] : [0.86, 0.91, 0.97, 0.94];
     R.clouds.forEach(function (cloud) {
       cloud.a += cloud.v * dt;
       var cx = Math.cos(cloud.a) * cloud.r, cz = Math.sin(cloud.a) * cloud.r;
-      [[0, 0, 0, 1], [-0.75, -0.10, 0.2, 0.68], [0.75, -0.08, -0.15, 0.72], [0.1, 0.30, 0, 0.62]]
+      // layered puffs: shaded base row, bright domes on top — real
+      // volume with lit (pattern 0) shading, not flat emissive discs
+      [[-0.85, -0.16, 0.15, 0.62, 0], [-0.30, -0.20, -0.25, 0.72, 0],
+       [0.35, -0.18, 0.20, 0.70, 0], [0.90, -0.14, -0.10, 0.58, 0],
+       [-0.55, 0.16, 0, 0.66, 1], [0.05, 0.34, -0.08, 0.78, 1],
+       [0.62, 0.14, 0.08, 0.60, 1], [0.02, 0.62, 0, 0.48, 1]]
         .forEach(function (s) {
           T.push(); T.translate(cx + s[0] * cloud.s, cloud.y + s[1] * cloud.s, cz + s[2] * cloud.s);
-          T.scale(1.35, 0.42, 1);
-          T.sphere(cloud.s * s[3], 9, 6, cloudCol, 5);
+          T.scale(1.18, 0.72, 1);
+          // pattern 9 = unlit: volume comes from the layered puffs
+          // and the two tones, lit shading turned them into grey rocks
+          T.sphere(cloud.s * s[3], 10, 7, s[4] ? cloudTop : cloudBase, 9);
           T.pop();
         });
     });
@@ -973,6 +989,28 @@
         plateUV: atlas ? atlas.regions.plates[(TP.normalizeDiy(kart.diy).number - 1) % 16] : null,
       });
     });
+    // time-trial ghost: translucent kart replaying the recorded best lap
+    if (race.modeState && race.modeState.ghostPose) {
+      var gp = race.modeState.ghostPose;
+      var gElev = elevAtXY(geom, gp.x, gp.y);
+      var gh = gp.heading;
+      T.push();
+      T.setBasis([gp.x, gElev, gp.y], [Math.cos(gh), 0, Math.sin(gh)], [0, 1, 0],
+                 [-Math.sin(gh), 0, Math.cos(gh)]);
+      var ghostCol = [0.45, 0.90, 1.0, 0.34], ghostDark = [0.20, 0.60, 0.85, 0.40];
+      T.push(); T.translate(2, 6.5, 0); T.wedge(30, 6.5, 17, 3.2, ghostCol, 5); T.pop();
+      T.push(); T.translate(-6, 11, 0); T.scale(1.15, 0.9, 1);
+      T.sphere(6.4, 12, 8, ghostDark, 5); T.pop();               // driver dome
+      T.push(); T.translate(-19, 12.5, 0); T.box(6, 6, 13, ghostDark, 5); T.pop(); // basket
+      [[12.5, 5.3, 11.3], [12.5, 5.3, -11.3], [-12.8, 6.4, 11.6], [-12.8, 6.4, -11.6]]
+        .forEach(function (w) {
+          T.push(); T.translate(w[0], w[1], w[2]); T.rotateX(Math.PI / 2);
+          T.torus(w[1] - 1.2, 1.7, 16, 6, ghostCol, 5); T.pop();
+        });
+      T.push(); T.translate(0, 1.2, 0); T.rotateX(0);
+      T.torus(17, 0.7, 28, 5, [0.45, 0.90, 1.0, 0.55], 5); T.pop(); // ground ring
+      T.pop();
+    }
     // particles + weather
     R.particles.update(dt);
     var fwd = [cam.look[0] - cam.pos[0], cam.look[1] - cam.pos[1], cam.look[2] - cam.pos[2]];
@@ -1110,12 +1148,57 @@
       }
       cam = raceCamera(race, dt);
     } else if (app.screen === 'title') {
-      race = getDemo('title', 'grand-picnic-finale', 'sunny', false, [0, 5, 10, 15, 2, 7, 11, 14]);
+      // Hero shot: dusk light, one kart huge in the low foreground
+      // drifting on nitro, the pack charging out of the sunset behind.
+      race = getDemo('title', 'grand-picnic-finale', 'dusk', false, [5, 10, 15, 2, 7, 11, 0, 12],
+                     { modelId: 'formula-1', diy: { paint: 'mint', livery: 'flames', wheels: 'spoke5', wing: 'double', number: 7, basketLook: 'golden', flame: 'chili' } });
       var pts = race.geom.points, N = pts.length;
-      var gp = pts[((N - 30) % N + N) % N];
-      var angle = gp.heading + 2.55 + Math.sin(R.time * 0.16) * 0.38;
-      cam = orbitCamera([gp.x + gp.tx * 26, BASE_ELEV + gp.elev + 10, gp.y + gp.ty * 26],
-                        238, 86, angle, 54);
+      var heroIdx = ((N - 46) % N + N) % N;
+      var gp = pts[heroIdx];
+      var hero = race.karts[race.karts.length - 1];
+      // pose the pack behind the hero along the centreline
+      var packPose = [
+        { back: 118, lat: -24, boost: 1.4 }, { back: 152, lat: 20, boost: 0 },
+        { back: 196, lat: -8, boost: 1.1 }, { back: 238, lat: 26, boost: 0 },
+        { back: 282, lat: -28, boost: 0 }, { back: 330, lat: 6, boost: 1.2 },
+        { back: 386, lat: -16, boost: 0 },
+      ];
+      race.karts.slice(0, 7).forEach(function (kart, i) {
+        var pose = packPose[i];
+        var idx = ((heroIdx - Math.round(pose.back / 9)) % N + N) % N;
+        var p = pts[idx];
+        kart.index = idx;
+        kart.x = p.x + p.nx * pose.lat; kart.y = p.y + p.ny * pose.lat;
+        kart.heading = p.heading;
+        kart.speed = 305; kart.vx = Math.cos(p.heading) * 305;
+        kart.vy = Math.sin(p.heading) * 305;
+        kart.boostTimer = pose.boost;
+        kart.drifting = i === 1; kart.driftCharge = i === 1 ? 1.7 : 0;
+        kart.driftBlend = i === 1 ? 1 : 0;
+        kart.steerVis = i === 1 ? 0.8 : 0;
+        kart.shieldTimer = i === 2 ? 5 : 0;
+      });
+      hero.index = heroIdx;
+      hero.x = gp.x + gp.nx * 14; hero.y = gp.y + gp.ny * 14;
+      hero.heading = gp.heading - 0.20 + Math.sin(R.time * 0.9) * 0.05;
+      hero.speed = 335;
+      hero.vx = Math.cos(gp.heading) * 335; hero.vy = Math.sin(gp.heading) * 335;
+      hero.boostTimer = 1.8; hero.drifting = true; hero.driftCharge = 1.9;
+      hero.driftBlend = 1; hero.steerVis = 0.9; hero.yawRate = 2.4;
+      hero.basket = ['cake', 'chili', 'star'];
+      hero.basketKg = hero.basket.reduce(function (s, id) { return s + TP.itemById(id).kg; }, 0);
+      // low front three-quarter camera: hero fills the lower frame,
+      // sunset and pack visible over its shoulder
+      var sway = Math.sin(R.time * 0.35) * 7;
+      cam = {
+        pos: [hero.x + gp.tx * 86 + gp.nx * (-54 + sway),
+              BASE_ELEV + gp.elev + 21,
+              hero.y + gp.ty * 86 + gp.ny * (-54 + sway)],
+        look: [hero.x - gp.tx * 14 - gp.nx * 4,
+               BASE_ELEV + gp.elev + 15,
+               hero.y - gp.ty * 14 - gp.ny * 4],
+        fov: 60,
+      };
       R.camPos = null; R.camHeading = null; R.camLook = null;
     } else if (app.screen === 'select') {
       var track = TP.TRACKS[app.trackIndex];

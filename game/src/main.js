@@ -10,7 +10,7 @@
   // autopilot race mid-pack, or the garage with a season in progress.
   function shotScene(name) {
     var app = TP.createApp();
-    app.progress.medals = TP.buildMedals(TP.TRACKS, TP.CUPS, TP.RACERS).slice(0, 18).map(function (m) { return m.id; });
+    app.progress.medals = TP.buildMedals(TP.TRACKS, TP.CUPS, TP.RACERS, TP.MODES).slice(0, 36).map(function (m) { return m.id; });
     app.progress.races = 23; app.progress.wins = 6;
     app.parts = { engine: 'eng-espresso', tyres: 'tyr-pretzel', basket: 'bsk-cooler', spoiler: 'spl-kite' };
     app.progress.parts = app.parts;
@@ -20,13 +20,15 @@
       app.racerIndex = 0;
       TP.startRace(app, 'gingham-meadows', 'sunny', false);
       app.race.countdown = 2.6; app.race.state = 'countdown';
-      app.race.karts.forEach(function (k, i) { k.basket = i % 2 ? ['star'] : ['cake']; });
+      // grid shot: baskets start empty, as in a real race
       app.time = 0.6;
     }
     else if (name === 'select') {
-      app.screen = 'select'; app.trackIndex = 13; app.weather = 'rain'; app.reversed = false;
+      app.screen = 'select'; app.trackIndex = 21; app.weather = 'rain'; app.reversed = false;
+      app.modeIndex = 1; // Time Trial + Ghost highlighted
     } else if (name === 'garage') {
       app.screen = 'garage'; app.racerIndex = 15; app.slotIndex = 1;
+      app.modeIndex = 2; // Elimination chip highlighted in the mode panel
       app.modelIndex = TP.MODELS.map(function (m) { return m.id; }).indexOf('muscle-1');
       app.diy = { paint: 'grape', livery: 'flames', wheels: 'spoke5', wing: 'double',
                   number: 7, basketLook: 'golden', flame: 'grape' };
@@ -38,6 +40,7 @@
       app.autopilot = true;
       app.racerIndex = 0;
       app.progress.races = 3;
+      app.modeIndex = 2; // Elimination: banner + alive count in the HUD
       TP.startRace(app, 'sunflower-speedway', 'sunny', false);
       app.race.countdown = 0; app.race.state = 'racing';
       for (var i = 0; i < 60 * 17; i++) TP.updateApp(app, 1 / 60);
@@ -48,7 +51,17 @@
       // a tomato in flight and a banana behind
       player.boostTimer = 1.6; player.drifting = true; player.driftCharge = 1.8;
       player.steerVis = 0.8; player.slipActive = false;
-      var geom = app.race.geom, pp = geom.points[player.index];
+      var geom = app.race.geom;
+      // pose on the steepest climb so the basket-weight HUD warning
+      // ("CLIMB: 4.6 kg is crawling") is on show
+      var climbIdx = player.index, climbBest = -1;
+      for (var ci = 0; ci < geom.points.length; ci++) {
+        var sl = (geom.points[(ci + 6) % geom.points.length].elev - geom.points[ci].elev) / 30;
+        if (sl > climbBest && geom.points[ci].curve < 0.30) { climbBest = sl; climbIdx = ci; }
+      }
+      player.index = climbIdx;
+      player.slope = climbBest;
+      var pp = geom.points[player.index];
       player.x = pp.x + pp.nx * 8; player.y = pp.y + pp.ny * 8;
       player.heading = pp.heading; player.offTrack = false;
       player.vx = Math.cos(pp.heading) * 320; player.vy = Math.sin(pp.heading) * 320;

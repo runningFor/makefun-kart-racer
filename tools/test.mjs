@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-for (const f of ['data-tracks', 'data-racers', 'data-items', 'engine', 'audio', 'render', 'render2', 'render3d', 'kart3d', 'scene3d', 'ui', 'main']) {
+for (const f of ['data-tracks', 'data-racers', 'data-items', 'engine', 'modes', 'audio', 'render', 'render2', 'render3d', 'kart3d', 'scene3d', 'ui', 'main']) {
   require(join(root, 'game', 'src', f + '.js'));
 }
 const TP = globalThis.TP;
@@ -18,19 +18,31 @@ function check(name, ok, detail) {
 }
 
 const corners = TP.TRACKS.reduce((a, t) => a + t.corners.length, 0);
-check('20 tracks', TP.TRACKS.length === 20);
-check('160 named corners', corners === 160, String(corners));
+check('24 tracks / 48 layouts', TP.TRACKS.length === 24 && TP.TRACKS.length * 2 === 48);
+check('192 named corners (24 x 8, all unique)', corners === 192 &&
+  new Set(TP.TRACKS.flatMap(t => t.corners)).size === 192, String(corners));
 check('16 racers / 16 karts', TP.RACERS.length === 16 && new Set(TP.RACERS.map(r => r.kart)).size === 16);
 check('24 parts (4 slots x 6)', TP.PARTS.length === 24 && TP.PART_SLOTS.every(s => TP.partsInSlot(s).length === 6));
 check('12 items, all weighted', TP.ITEMS.length === 12 && TP.ITEMS.every(i => i.kg > 0));
 check('8 cups x 4 races', TP.CUPS.length === 8 && TP.CUPS.every(c => c.tracks.length === 4));
 check('20 championship rounds', TP.CHAMPIONSHIP.length === 20);
-check('120 medals', TP.buildMedals(TP.TRACKS, TP.CUPS, TP.RACERS).length === 120);
+{
+  const medals = TP.buildMedals(TP.TRACKS, TP.CUPS, TP.RACERS, TP.MODES);
+  const byKind = k => medals.filter(m => m.id.startsWith(k)).length;
+  check('144 medals = 72 track + 24 cup + 20 round + 16 rival + 12 mode',
+    medals.length === 144 && byKind('track-') === 72 && byKind('cup-') === 24 &&
+    byKind('round-') === 20 && byKind('rival-') === 16 && byKind('mode-') === 12 &&
+    new Set(medals.map(m => m.id)).size === 144,
+    `track ${byKind('track-')} cup ${byKind('cup-')} round ${byKind('round-')} ` +
+    `rival ${byKind('rival-')} mode ${byKind('mode-')}`);
+}
+check('4 game modes', TP.MODES.length === 4 &&
+  TP.MODES.map(m => m.id).join(',') === 'grand-prix,time-trial,elimination,item-brawl');
 check('4 weathers x 6 surfaces grip matrix',
   TP.WEATHERS.length === 4 && TP.SURFACES.length === 6 &&
   TP.WEATHERS.every(w => TP.SURFACES.every(s => TP.GRIP_MATRIX[w.id][s.id] > 0)));
-check('2,560 race setups = 40 layouts x 4 weathers x 16 racers',
-  20 * 2 * TP.WEATHERS.length * TP.RACERS.length === 2560);
+check('3,072 race setups = 48 layouts x 4 weathers x 16 racers',
+  TP.TRACKS.length * 2 * TP.WEATHERS.length * TP.RACERS.length === 3072);
 check('rain really cuts boardwalk grip',
   TP.gripFor('rain', 'boardwalk', 0) < TP.gripFor('sunny', 'boardwalk', 0) * 0.75);
 
@@ -57,6 +69,10 @@ for (const [track, weather, rev] of [
   ['glacier-sorbet', 'snow', true],
   ['marshmallow-alps', 'rain', false],
   ['pretzel-pier', 'dusk', true],
+  ['lavender-lawns', 'rain', false],
+  ['apricot-dunes', 'sunny', true],
+  ['truffle-hollow', 'dusk', false],
+  ['yogurt-glacier', 'snow', true],
 ]) {
   const r = autopilotRace(track, weather, rev, 42);
   check(`autopilot finishes ${track} (${weather}${rev ? ', reversed' : ''})`,
@@ -119,7 +135,7 @@ for (const [track, weather, rev] of [
     check(`3D race frame builds in ${weather}`, frame.dynO.n > 80000,
       frame.dynO.n + frame.dynT.n + frame.dynA.n + ' dynamic verts');
   }
-  // every one of the 20 circuits builds a 3D scene
+  // every one of the 24 circuits builds a 3D scene
   let allScenes = true, minVerts = Infinity;
   for (const track of TP.TRACKS) {
     const race = TP.createRace({ trackId: track.id, weather: 'sunny', seed: 7,
@@ -128,7 +144,7 @@ for (const [track, weather, rev] of [
     if (data.vertexCount < 120000) allScenes = false;
     minVerts = Math.min(minVerts, data.vertexCount);
   }
-  check('all 20 tracks build full 3D scenes', allScenes, 'smallest ' + minVerts + ' verts');
+  check('all 24 tracks build full 3D scenes', allScenes, 'smallest ' + minVerts + ' verts');
   // slipstream: tucking in behind a rival charges a draft boost
   const race = TP.createRace({ trackId: 'gingham-meadows', weather: 'sunny', seed: 9, countdown: 0,
     field: [{ racerId: 'pippa', isPlayer: true, parts: {} }, { racerId: 'gus', parts: {} }] });
@@ -411,6 +427,127 @@ for (const [track, weather, rev] of [
   check('customised kart finishes a full autopilot race',
     app3.race.state === 'finished' && player.finished,
     'player P' + player.place + ' in ' + player.finishTime.toFixed(1) + 's');
+}
+
+
+// --- game modes: time trial ghost, elimination, item brawl ---
+{
+  const field8 = () => TP.RACERS.slice(0, 8).map((r, i) => ({
+    racerId: r.id, isPlayer: i === 0, parts: {},
+  }));
+  // time trial: solo, records a ghost lap, replays it, finishes with a place
+  {
+    const app = TP.createApp();
+    app.autopilot = true;
+    app.modeIndex = 1;
+    TP.startRace(app, 'gingham-meadows', 'sunny', false);
+    check('time trial is solo with ghost state',
+      app.race.mode === 'time-trial' && app.race.karts.length === 1 &&
+      !!app.race.modeState);
+    app.race.countdown = 0; app.race.state = 'racing';
+    let t = 0, ghostSeen = false, samples = 0;
+    while (app.race.state !== 'finished' && t < 400) {
+      TP.updateApp(app, 1 / 60);
+      const st = app.race.modeState;
+      if (st.ghostPose && st.ghostSamples) { ghostSeen = true; samples = st.ghostSamples.length; }
+      t += 1 / 60;
+    }
+    const st = app.race.modeState;
+    check('time trial records and replays a ghost lap',
+      app.race.state === 'finished' && ghostSeen && samples > 80 &&
+      st.bestLap > 0 && st.ghostBest > 0,
+      `best lap ${st.bestLap.toFixed(1)}s, ghost ${samples} samples, ` +
+      `summary: ${st.summary}`);
+    check('ghost persists to progress for the next visit',
+      !!(app.progress.ghosts && app.progress.ghosts['gingham-meadows:fwd'] &&
+         app.progress.ghosts['gingham-meadows:fwd'].samples.length > 80));
+    // replay interpolation is exact at sample times and sane between
+    const gs = app.progress.ghosts['gingham-meadows:fwd'].samples;
+    const mid = gs[Math.floor(gs.length / 2)];
+    const pose = TP.ghostPoseAt(gs, mid.t);
+    check('ghost replay interpolates the recorded trajectory',
+      Math.abs(pose.x - mid.x) < 0.01 && Math.abs(pose.y - mid.y) < 0.01 &&
+      TP.ghostPoseAt(gs, -5) === gs[0]);
+    // second visit loads the ghost and races it
+    const app2 = TP.createApp();
+    app2.progress.ghosts = app.progress.ghosts;
+    app2.modeIndex = 1;
+    TP.startRace(app2, 'gingham-meadows', 'sunny', false);
+    check('stored ghost loads on the next time-trial visit',
+      app2.race.modeState.ghostBest > 0 &&
+      app2.race.modeState.ghostSamples.length > 80,
+      'ghost best ' + app2.race.modeState.ghostBest.toFixed(1) + 's');
+  }
+  // elimination: last kart out on the timer until one winner remains
+  {
+    const race = TP.createRace({ trackId: 'honeycomb-hills', weather: 'sunny',
+                                 seed: 21, countdown: 0, field: field8() });
+    TP.attachMode(race, 'elimination', { elimInterval: 2.5 });
+    race.state = 'racing';
+    let t = 0, elimEvents = 0;
+    while (race.state !== 'finished' && t < 300) {
+      const ev = TP.stepRace(race, null, 1 / 60);
+      elimEvents += TP.stepMode(race, ev, 1 / 60)
+        .filter(e => e.type === 'eliminated').length;
+      t += 1 / 60;
+    }
+    const out = race.karts.filter(k => k.eliminated);
+    const places = race.standings.map(k => k.place).join(',');
+    check('elimination knocks karts out until one winner remains',
+      race.state === 'finished' && elimEvents >= 1 &&
+      (out.length === 7 || race.karts[0].eliminated) &&
+      race.standings[0].place === 1 && places === '1,2,3,4,5,6,7,8',
+      `${elimEvents} eliminations in ${t.toFixed(0)}s, winner ` +
+      `${race.standings[0].racer.name}, player P${race.karts[0].place}`);
+    check('eliminated karts stop and rank below the living',
+      out.every(k => k.elimPlace >= 2) &&
+      race.standings.slice(-out.length).every(k => k.eliminated));
+  }
+  // item brawl: timed, hits score, standings by points
+  {
+    const race = TP.createRace({ trackId: 'cheese-wheel', weather: 'sunny',
+                                 seed: 33, countdown: 0, field: field8() });
+    TP.attachMode(race, 'item-brawl', { duration: 45 });
+    race.state = 'racing';
+    check('item brawl starts every kart armed',
+      race.karts.every(k => k.basket.length >= 1));
+    let t = 0, hitEvents = 0;
+    while (race.state !== 'finished' && t < 120) {
+      const ev = TP.stepRace(race, null, 1 / 60);
+      hitEvents += ev.filter(e => e.type === 'hit' && e.owner != null).length;
+      TP.stepMode(race, ev, 1 / 60);
+      t += 1 / 60;
+    }
+    const st = race.modeState;
+    const totalScore = Object.values(st.scores).reduce((a, s) => a + s.score, 0);
+    const totalHits = Object.values(st.scores).reduce((a, s) => a + s.hits, 0);
+    check('item brawl ends on the clock with hit scoring',
+      race.state === 'finished' && totalHits >= 1 && totalScore >= totalHits * 100 &&
+      race.standings[0].place === 1 &&
+      st.scores[race.standings[0].slot].score >= st.scores[race.standings[7].slot].score,
+      `${totalHits} scored hits (${hitEvents} hit events), winner ` +
+      `${race.standings[0].racer.name} ${st.scores[race.standings[0].slot].score} pts, ` +
+      `summary: ${st.summary}`);
+    check('item boxes respawn fast in brawl',
+      race.boxes.every(b => b.timer <= 1.1 + 1 / 60));
+  }
+  // mode select key + grand prix default still work through the shell
+  {
+    const app = TP.createApp();
+    app.screen = 'select';
+    TP.handleKey(app, 'KeyV');
+    TP.handleKey(app, 'KeyV');
+    check('V cycles the game mode on the circuit screen',
+      app.modeIndex === 2 && TP.MODES[app.modeIndex].id === 'elimination');
+    TP.handleKey(app, 'Enter');
+    check('ENTER starts the selected mode',
+      app.screen === 'race' && app.race.mode === 'elimination' &&
+      app.race.karts.length === 8);
+    const appGp = TP.createApp();
+    TP.startRace(appGp, 'lavender-lawns', 'sunny', false);
+    check('grand prix is the default mode',
+      appGp.race.mode === 'grand-prix' && appGp.race.laps === 3);
+  }
 }
 
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL TESTS PASSED');
